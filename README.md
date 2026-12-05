@@ -15,13 +15,26 @@ existing local database data is reused.
 
 Prerequisite: Docker Desktop with Docker Compose.
 
+Set `JWT_SECRET` before starting the stack. For local use, copy `.env.example`
+to `.env`, then generate Base64 from 32 random bytes with PowerShell:
+
+```powershell
+$bytes = New-Object byte[] 32
+$rng = [System.Security.Cryptography.RandomNumberGenerator]::Create()
+$rng.GetBytes($bytes)
+"JWT_SECRET=$([Convert]::ToBase64String($bytes))" | Set-Content .\.env -NoNewline
+$rng.Dispose()
+```
+
+Keep `.env` local; the Auth service and Gateway need the same secret.
+
 ```powershell
 docker compose up --build -d
 ```
 
-This builds and starts MongoDB, Catalog, API Gateway, and the Auth, Cart,
-Order, Inventory, Payment, and Notification service foundations. The first
-build downloads the Java base images and Maven dependencies.
+This builds and starts MongoDB, Catalog, API Gateway, Auth, Cart, Order,
+Inventory, Payment, and Notification services. The first build downloads the
+Java base images and Maven dependencies.
 
 Check status and follow logs:
 
