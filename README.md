@@ -1,8 +1,7 @@
 # Local infrastructure
 
-Standalone repository for the local MongoDB container, sample catalog data,
-and Docker Compose definition for the API services. Production infrastructure
-and deployment manifests can be added here later.
+Standalone repository for local infrastructure, sample catalog data, and
+Docker Compose definitions for the API services.
 
 ## Full workspace stack
 
@@ -59,4 +58,35 @@ Stop the stack while preserving its data:
 ```powershell
 docker compose down
 ```
+
+## Cloud VM deployment
+
+`docker-compose.cloud.yml` runs the API services against MongoDB Atlas and
+places Caddy in front of the API Gateway. Only Caddy's HTTP/HTTPS ports are
+published; the backend service ports and MongoDB are not exposed publicly.
+
+The cloud Compose file expects the application repositories to be sibling
+folders, matching the local workspace layout. On the VM, clone the API
+repositories and this repository under one parent directory.
+
+1. In Atlas, allow the VM's public IP in the project's network access list and
+   create a database user. URL-encode special characters in the user's password.
+2. Point a DNS `A` record such as `api.yourdomain.com` to the VM's public IP.
+   Allow inbound TCP ports 80 and 443 in the cloud firewall/security list.
+3. From this directory on the VM, copy `.env.cloud.example` to `.env.cloud`.
+   Set `API_DOMAIN`, `MONGODB_ATLAS_BASE_URI`, and a strong `JWT_SECRET`.
+   The Atlas URI value must stop at `.mongodb.net` (no trailing slash, database
+   name, or query options). Keep `.env.cloud` private.
+4. Validate and start the cloud stack:
+
+   ```sh
+   docker compose --env-file .env.cloud -f docker-compose.cloud.yml config --quiet
+   docker compose --env-file .env.cloud -f docker-compose.cloud.yml up --build -d
+   ```
+
+Caddy obtains and renews HTTPS certificates automatically after the DNS record
+points to the VM and ports 80/443 are reachable. Set the portal's
+`API_GATEWAY_URL` to `https://api.yourdomain.com` when deploying it to Vercel.
+Do not use the cloud Compose file until the Atlas URI, DNS, and firewall are
+configured. The standard `docker-compose.yml` above remains for local development.
 

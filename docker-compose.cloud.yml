@@ -1,0 +1,115 @@
+name: threadform-cloud
+
+services:
+  catalog-service:
+    build:
+      context: ../threadform-catalog-service
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    environment:
+      MONGODB_URI: "${MONGODB_ATLAS_BASE_URI:?Set MONGODB_ATLAS_BASE_URI in .env.cloud}/ecomm_catalog?retryWrites=true&w=majority"
+
+  auth-service:
+    build:
+      context: ../threadform-auth-service
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    environment:
+      MONGODB_URI: "${MONGODB_ATLAS_BASE_URI:?Set MONGODB_ATLAS_BASE_URI in .env.cloud}/threadform_auth?retryWrites=true&w=majority"
+      JWT_SECRET: "${JWT_SECRET:?Set JWT_SECRET in .env.cloud}"
+
+  cart-service:
+    build:
+      context: ../threadform-cart-service
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    environment:
+      MONGODB_URI: "${MONGODB_ATLAS_BASE_URI:?Set MONGODB_ATLAS_BASE_URI in .env.cloud}/threadform_cart?retryWrites=true&w=majority"
+      CATALOG_SERVICE_URL: http://catalog-service:8080
+
+  order-service:
+    build:
+      context: ../threadform-order-service
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    environment:
+      MONGODB_URI: "${MONGODB_ATLAS_BASE_URI:?Set MONGODB_ATLAS_BASE_URI in .env.cloud}/threadform_orders?retryWrites=true&w=majority"
+      CART_SERVICE_URL: http://cart-service:8083
+      INVENTORY_SERVICE_URL: http://inventory-service:8085
+      PAYMENT_SERVICE_URL: http://payment-service:8086
+      NOTIFICATION_SERVICE_URL: http://notification-service:8087
+    depends_on:
+      - cart-service
+      - inventory-service
+      - payment-service
+      - notification-service
+
+  inventory-service:
+    build:
+      context: ../threadform-inventory-service
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    environment:
+      MONGODB_URI: "${MONGODB_ATLAS_BASE_URI:?Set MONGODB_ATLAS_BASE_URI in .env.cloud}/threadform_inventory?retryWrites=true&w=majority"
+      CATALOG_SERVICE_URL: http://catalog-service:8080
+    depends_on:
+      - catalog-service
+
+  payment-service:
+    build:
+      context: ../threadform-payment-service
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    environment:
+      MONGODB_URI: "${MONGODB_ATLAS_BASE_URI:?Set MONGODB_ATLAS_BASE_URI in .env.cloud}/threadform_payments?retryWrites=true&w=majority"
+
+  notification-service:
+    build:
+      context: ../threadform-notification-service
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    environment:
+      MONGODB_URI: "${MONGODB_ATLAS_BASE_URI:?Set MONGODB_ATLAS_BASE_URI in .env.cloud}/threadform_notifications?retryWrites=true&w=majority"
+
+  api-gateway:
+    build:
+      context: ../threadform-api-gateway
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    environment:
+      CATALOG_SERVICE_URL: http://catalog-service:8080
+      AUTH_SERVICE_URL: http://auth-service:8082
+      CART_SERVICE_URL: http://cart-service:8083
+      ORDER_SERVICE_URL: http://order-service:8084
+      INVENTORY_SERVICE_URL: http://inventory-service:8085
+      PAYMENT_SERVICE_URL: http://payment-service:8086
+      NOTIFICATION_SERVICE_URL: http://notification-service:8087
+      JWT_SECRET: "${JWT_SECRET:?Set JWT_SECRET in .env.cloud}"
+    depends_on:
+      - catalog-service
+      - auth-service
+      - cart-service
+      - order-service
+      - inventory-service
+      - payment-service
+      - notification-service
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    environment:
+      API_DOMAIN: "${API_DOMAIN:?Set API_DOMAIN in .env.cloud}"
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - api-gateway
+
+volumes:
+  caddy_data:
+  caddy_config:
